@@ -15,6 +15,7 @@ function simular() {
       desagrado: azar(0.1),
       tristeza: azar(0.3),
       temor: azar(0.2),
+      sorpresa: azar(0.2),
       // aburrimiento y verguenza se omiten: deben verse en 0%
     },
   }

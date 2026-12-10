@@ -1,0 +1,8 @@
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+python-multipart
+tensorflow-cpu==2.21.0
+keras==3.16.0
+mtcnn==1.0.0
+opencv-python-headless==5.1.0.95
+numpy==2.4.6
