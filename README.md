@@ -87,6 +87,7 @@ Para facilitar el acceso desde cualquier computadora o dispositivo móvil sin co
 - **Frontend en Netlify** (`netlify.toml`): Compila la aplicación Vue en `apps/web` (`npm run build` sobre Node 22) y sirve los archivos estáticos desde `dist/` sobre HTTPS (requisito indispensable de los navegadores modernos para permitir el uso de la cámara web).
 - **Backend en Render** (`apps/api/Dockerfile`): Ejecuta el contenedor con Python 3.12 y Uvicorn (`uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1`), exponiendo la API de inferencia y restringiendo el acceso CORS mediante la variable `ALLOWED_ORIGINS`.
 
+**Link de Netlify** (Acceso desde cualquier dispositivo): [https://emotionlens-ug.netlify.app/](https://emotionlens-ug.netlify.app/)
 ---
 
 ## Requisitos y dependencias
