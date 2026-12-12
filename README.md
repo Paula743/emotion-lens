@@ -20,25 +20,26 @@ El proyecto está dividido en una aplicación cliente y un servicio de inferenci
 ```text
 emotion-lens/
 ├── apps/
-│   ├── api/                        # Servicio REST de inferencia (FastAPI + TensorFlow)
-│   │   ├── app/main.py             # Endpoints (/health, /analyze), detección MTCNN y predicción
+│   ├── api/                             # Servicio REST de inferencia (FastAPI + TensorFlow)
+│   │   ├── app/main.py                  # Endpoints (/health, /analyze), detección MTCNN y predicción
 │   │   ├── modelo/
-│   │   │   ├── modelo_emociones.keras
-│   │   │   └── emociones.json
+│   │   │   ├── modelo_emociones.keras   # Modelo CNN entrenado con FER2013
+│   │   │   ├── emociones.json           # Orden de clases del vector de salida
+│   │   │   ├── entrenar_cnn_fer2013.py  # Entrenamiento de la CNN con FER2013 (Google Colab GPU)
+│   │   │   └── reconocimiento_cnn.py    # Script de prueba en tiempo real en escritorio (OpenCV)
 │   │   ├── Dockerfile
 │   │   └── requirements.txt
-│   └── web/                        # Cliente web (Vue 3 + Vite)
+│   └── web/                             # Cliente web (Vue 3 + Vite)
 │       ├── src/
-│       │   ├── composables/        # Acceso a cámara (WebRTC) y ciclo de detección
-│       │   ├── services/api.js     # Comunicación con POST /analyze y modo simulado
+│       │   ├── composables/             # Acceso a cámara (WebRTC) y ciclo de detección
+│       │   ├── data/                    # Catálogo e identificadores de emociones del frontend
+│       │   ├── services/api.js          # Comunicación con POST /analyze y modo simulado
 │       │   ├── utils/percentages.js
-│       │   ├── views/              # HomeView y DetectorView
-│       │   └── components/         # EmotionBar y MessageBox
+│       │   ├── views/                   # HomeView y DetectorView
+│       │   └── components/              # EmotionBar y MessageBox
 │       ├── .env.example
 │       └── package.json
-├── entrenar_cnn_fer2013.py         # Entrenamiento de la CNN con FER2013 (Google Colab GPU)
-├── reconocimiento_cnn.py           # Script de prueba en tiempo real en escritorio (OpenCV)
-└── netlify.toml                    # Configuración de despliegue del frontend en Netlify
+└── netlify.toml                         # Configuración de despliegue del frontend en Netlify
 ```
 
 ### Flujo de funcionamiento
@@ -60,9 +61,9 @@ El sistema combina dos arquitecturas neuronales complementarias:
 En el servicio de producción (`apps/api/app/main.py`) se utiliza **MTCNN** (*Multi-task Cascaded Convolutional Networks*, paquete `mtcnn==1.0.0`), una arquitectura en cascada de tres etapas convolucionales diseñada para localizar rostros en imágenes RGB. En `apps/api` sustituye al clasificador Haar Cascade usado en las pruebas locales iniciales por ofrecer mayor estabilidad frente a variaciones de iluminación y ángulo.
 
 ### 2. Clasificación de emociones: CNN sobre FER2013
-La clasificación de expresiones faciales se realiza mediante una **Red Neuronal Convolucional (CNN)** entrenada en **Google Colab** utilizando la **GPU** provista por la plataforma a partir del script `entrenar_cnn_fer2013.py` y el conjunto de datos **FER2013** (~35,000 imágenes en escala de grises de `48x48` píxeles distribuidas en 7 clases: `Enojo`, `Disgusto`, `Felicidad`, `Miedo`, `Neutral`, `Sorpresa` y `Tristeza`).
+La clasificación de expresiones faciales se realiza mediante una **Red Neuronal Convolucional (CNN)** entrenada en **Google Colab** utilizando la **GPU** provista por la plataforma a partir del script `apps/api/modelo/entrenar_cnn_fer2013.py` y el conjunto de datos **FER2013** (~35,000 imágenes en escala de grises de `48x48` píxeles distribuidas en 7 clases: `Enojo`, `Disgusto`, `Felicidad`, `Miedo`, `Neutral`, `Sorpresa` y `Tristeza`).
 
-Estructura de la red definida en `entrenar_cnn_fer2013.py`:
+Estructura de la red definida en `apps/api/modelo/entrenar_cnn_fer2013.py`:
 
 - **Entrada y preprocesamiento integrado:** Tensor `(48, 48, 1)` seguido de una capa `Rescaling(1/255)`.
 - **Aumento de datos (*data augmentation*, activo solo durante entrenamiento):** `RandomFlip('horizontal')`, `RandomRotation(0.05)`, `RandomZoom(0.1)`, `RandomTranslation(0.1, 0.1)` y `RandomContrast(0.2)`.
@@ -71,12 +72,12 @@ Estructura de la red definida en `entrenar_cnn_fer2013.py`:
 - **Clasificador denso:** `Flatten` → `Dense(256)` → `BatchNormalization` → `ReLU` → `Dropout(0.5)` → `Dense(7, activation='softmax')`.
 - **Estrategia de entrenamiento:** Optimizador `Adam(1e-3)`, función de pérdida `sparse_categorical_crossentropy`, partición 90/10 para entrenamiento y validación, sobremuestreo de clases minoritarias (`MIN_POR_CLASE = 2000`), ponderación por clase (`class_weight`) y callbacks `ModelCheckpoint`, `ReduceLROnPlateau` y `EarlyStopping`.
 
-Como resultado del entrenamiento en Colab se exportaron los archivos `modelo_emociones.keras` y `emociones.json`, integrados en `apps/api/modelo/`.
+Como resultado del entrenamiento en Colab se exportaron los archivos `modelo_emociones.keras` y `emociones.json`, almacenados en `apps/api/modelo/` y utilizados tanto por el servicio de producción (`apps/api/app/main.py`) como por el prototipo de escritorio (`apps/api/modelo/reconocimiento_cnn.py`).
 
-### Scripts auxiliares en la raíz
+### Scripts de entrenamiento y prueba local (`apps/api/modelo/`)
 
-- **`entrenar_cnn_fer2013.py`**: Script encargado de cargar el dataset FER2013 (`train/` y `test/`), construir y entrenar la CNN, generar las gráficas `curvas_entrenamiento.png` y `matriz_confusion.png`, y exportar `modelo_emociones.keras` junto con `emociones.json`.
-- **`reconocimiento_cnn.py`**: Prototipo de escritorio en Python que carga el modelo entrenado y evalúa la cámara web local en tiempo real usando OpenCV (`haarcascade_frontalface_default.xml`), suavizado temporal sobre los últimos 8 cuadros y barras de probabilidad en pantalla.
+- **`apps/api/modelo/entrenar_cnn_fer2013.py`**: Script con el que se entrenó el modelo de reconocimiento. Carga el dataset FER2013 (`train/` y `test/`), construye y entrena la CNN, genera las gráficas `curvas_entrenamiento.png` y `matriz_confusion.png`, y exporta `modelo_emociones.keras` junto con `emociones.json`.
+- **`apps/api/modelo/reconocimiento_cnn.py`**: Prototipo de escritorio en Python que carga el modelo entrenado y evalúa la cámara web local en tiempo real usando OpenCV (`haarcascade_frontalface_default.xml`), suavizado temporal sobre los últimos 8 cuadros y barras de probabilidad en pantalla.
 
 ---
 
@@ -87,7 +88,6 @@ Para facilitar el acceso desde cualquier computadora o dispositivo móvil sin co
 - **Frontend en Netlify** (`netlify.toml`): Compila la aplicación Vue en `apps/web` (`npm run build` sobre Node 22) y sirve los archivos estáticos desde `dist/` sobre HTTPS (requisito indispensable de los navegadores modernos para permitir el uso de la cámara web).
 - **Backend en Render** (`apps/api/Dockerfile`): Ejecuta el contenedor con Python 3.12 y Uvicorn (`uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1`), exponiendo la API de inferencia y restringiendo el acceso CORS mediante la variable `ALLOWED_ORIGINS`.
 
-**Link de Netlify** (Acceso desde cualquier dispositivo): [https://emotionlens-ug.netlify.app/](https://emotionlens-ug.netlify.app/)
 ---
 
 ## Requisitos y dependencias
@@ -122,7 +122,7 @@ Para facilitar el acceso desde cualquier computadora o dispositivo móvil sin co
 | `@vitejs/plugin-vue` | `^5.2.0` | Soporte de Single File Components (`.vue`) |
 
 ### Dependencias de los scripts de entrenamiento y prueba local
-Para ejecutar `entrenar_cnn_fer2013.py` o `reconocimiento_cnn.py` de forma independiente:
+Para ejecutar `apps/api/modelo/entrenar_cnn_fer2013.py` o `apps/api/modelo/reconocimiento_cnn.py` de forma independiente:
 - `tensorflow`
 - `opencv-python`
 - `numpy`
@@ -204,23 +204,25 @@ Abrir en el navegador `http://localhost:5173`.
 
 ## Ejecución de los scripts auxiliares (opcional)
 
-### Reentrenar la CNN (`entrenar_cnn_fer2013.py`)
+### Reentrenar la CNN (`apps/api/modelo/entrenar_cnn_fer2013.py`)
 
-1. Descargar el dataset **FER2013** desde Kaggle (`msambare/fer2013`) y descomprimirlo en la carpeta `fer2013/` con la estructura `fer2013/train/<clase>/` y `fer2013/test/<clase>/`.
+1. Descargar el dataset **FER2013** desde Kaggle (`msambare/fer2013`) y descomprimirlo en `apps/api/modelo/fer2013/` (o en la ruta de trabajo de Google Colab) con la estructura `fer2013/train/<clase>/` y `fer2013/test/<clase>/`.
 2. Instalar dependencias y ejecutar el script (se recomienda utilizar **Google Colab con GPU**, ya que en CPU cada época toma varios minutos):
 
 ```bash
+cd apps/api/modelo
 pip install tensorflow opencv-python numpy matplotlib
 python entrenar_cnn_fer2013.py
 ```
 
-Al terminar se generarán `modelo_emociones.keras`, `emociones.json`, `curvas_entrenamiento.png` y `matriz_confusion.png`. Para usar el nuevo modelo en la API, copiar `modelo_emociones.keras` y `emociones.json` dentro de `apps/api/modelo/`.
+Al terminar se generarán `modelo_emociones.keras`, `emociones.json`, `curvas_entrenamiento.png` y `matriz_confusion.png` en el directorio de ejecución. Si se ejecutó en Colab, colocar `modelo_emociones.keras` y `emociones.json` dentro de `apps/api/modelo/` para que los consuman la API y el script local.
 
-### Prueba directa con OpenCV (`reconocimiento_cnn.py`)
+### Prueba directa con OpenCV (`apps/api/modelo/reconocimiento_cnn.py`)
 
-Con `modelo_emociones.keras` y `emociones.json` en la misma ruta que el script:
+Ejecutar desde `apps/api/modelo/`, donde ya residen `modelo_emociones.keras` y `emociones.json`:
 
 ```bash
+cd apps/api/modelo
 pip install tensorflow opencv-python numpy
 python reconocimiento_cnn.py
 ```

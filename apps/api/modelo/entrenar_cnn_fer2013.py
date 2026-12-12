@@ -1,24 +1,20 @@
 """
-Entrena una CNN para reconocer emociones de CUALQUIER persona usando FER2013.
+Entrenamiento de la CNN de clasificación de emociones faciales con FER2013.
 
-FER2013: ~35,000 rostros de miles de personas distintas, en gris de 48x48.
-Descárgalo de Kaggle (dataset "msambare/fer2013"). Al descomprimir queda así:
+Este script entrena el modelo utilizado por EmotionLens (ejecutado originalmente
+en Google Colab con GPU) sobre el conjunto de datos FER2013 (~35,000 rostros en
+escala de grises de 48x48 píxeles distribuidos en 7 clases).
 
+Estructura esperada del dataset (Kaggle "msambare/fer2013"):
     fer2013/
         train/  angry/ disgust/ fear/ happy/ neutral/ sad/ surprise/
         test/   angry/ disgust/ fear/ happy/ neutral/ sad/ surprise/
 
-Uso:
-    pip install tensorflow opencv-python numpy matplotlib
-    python entrenar_cnn_fer2013.py
-
-Genera:
-    modelo_emociones.keras   -> el modelo entrenado
-    emociones.json           -> el orden de las clases (lo lee el script de la webcam)
-    curvas_entrenamiento.png -> gráficas de exactitud y pérdida
-    matriz_confusion.png     -> matriz de confusión en el conjunto de prueba
-
-Consejo: en CPU cada época tarda unos minutos; en Google Colab con GPU tarda segundos.
+Artefactos generados (consumidos por apps/api/app/main.py y reconocimiento_cnn.py):
+    modelo_emociones.keras   Modelo entrenado con preprocesamiento integrado.
+    emociones.json           Lista ordenada de clases correspondiente al vector de salida.
+    curvas_entrenamiento.png Gráficas de exactitud y pérdida en entrenamiento/validación.
+    matriz_confusion.png     Matriz de confusión normalizada sobre el conjunto de prueba.
 """
 import os
 import json
@@ -29,14 +25,16 @@ from tensorflow import keras
 from tensorflow.keras import layers
 import matplotlib.pyplot as plt
 
-# ------------------------------ Configuración ------------------------------
-DATASET = 'fer2013'          # carpeta con train/ y test/
-TAM = 48                     # tamaño de las imágenes de FER2013
-EPOCAS = 60                  # EarlyStopping se detiene antes si ya no mejora
+# Parámetros de entrada y entrenamiento
+DATASET = 'fer2013'          # Carpeta raíz con subdirectorios train/ y test/
+TAM = 48                     # Resolución estándar de FER2013 (48x48)
+EPOCAS = 60                  # Límite superior; EarlyStopping detiene antes si no mejora
 LOTE = 64
 SEMILLA = 42
 
-# Carpeta de FER2013 -> nombre de tu emoción (las 7 emociones de FER2013).
+# Mapeo de carpetas de FER2013 al nombre de clase guardado en emociones.json.
+# El orden define los índices de salida de la CNN y debe coincidir con MAPEO_FRONT
+# en apps/api/app/main.py.
 CLASES = {
     'angry':    'Enojo',
     'disgust':  'Disgusto',
@@ -47,20 +45,29 @@ CLASES = {
     'sad':      'Tristeza',
 }
 
-# "disgust" tiene muy pocas imágenes (~436 contra ~7,000 de "happy").
-# Las clases con menos de este número se repiten al azar hasta alcanzarlo; como el
-# aumento de datos está dentro del modelo, cada copia se ve distinta en cada época.
+# "disgust" tiene muy pocas muestras (~436 frente a ~7,000 de "happy").
+# Las clases minoritarias se sobremuestrean al azar hasta este mínimo; el aumento
+# de datos integrado en la red varía cada copia en cada época.
 MIN_POR_CLASE = 2000
 
-# (Opcional) también puedes sumar tus fotos capturadas con captura.py.
-# Pon la ruta a tu carpeta data (subcarpetas Enojo, Felicidad, ...) o déjalo en None.
-DATA_PROPIA = None   # ej. 'C:/Users/maria/Downloads/Emociones/Emociones/data'
+# Ruta opcional a un dataset propio con subcarpetas por emoción (mismos nombres
+# que CLASES.values()) para complementar FER2013, o None para usar solo FER2013.
+DATA_PROPIA = None
 
 NOMBRES = list(CLASES.values())
 
 
 def cargar_carpeta(ruta_base, mapa):
-    """Lee las imágenes de cada subcarpeta en gris, las pasa a 48x48 y regresa X, y."""
+    """Carga imágenes de subcarpetas en escala de grises de 48x48 píxeles.
+
+    Args:
+        ruta_base: Ruta a la partición del dataset (por ejemplo, fer2013/train).
+        mapa: Diccionario {nombre_subcarpeta: nombre_clase}.
+
+    Returns:
+        Tupla (X, y) con imágenes uint8 de forma (N, 48, 48, 1) en rango 0-255
+        y sus etiquetas enteras correspondientes.
+    """
     X, y = [], []
     for carpeta, nombre in mapa.items():
         ruta = os.path.join(ruta_base, carpeta)
@@ -84,6 +91,13 @@ def cargar_carpeta(ruta_base, mapa):
 
 
 def construir_modelo(num_clases):
+    """Construye y compila la CNN para clasificación de expresiones faciales.
+
+    Incluye normalización y aumento de datos dentro del grafo del modelo para
+    que los scripts de inferencia (main.py y reconocimiento_cnn.py) puedan
+    enviar directamente tensores en rango 0-255 sin preprocesamiento adicional.
+    """
+    # Capas de aumento activas únicamente durante entrenamiento (training=True)
     aumento = keras.Sequential([
         layers.RandomFlip('horizontal'),
         layers.RandomRotation(0.05),
@@ -93,6 +107,7 @@ def construir_modelo(num_clases):
     ], name='aumento_datos')
 
     def bloque(x, filtros):
+        # use_bias=False porque BatchNormalization aporta su propio parámetro de desplazamiento
         x = layers.Conv2D(filtros, 3, padding='same', use_bias=False)(x)
         x = layers.BatchNormalization()(x)
         x = layers.Activation('relu')(x)
@@ -103,12 +118,12 @@ def construir_modelo(num_clases):
         return layers.Dropout(0.25)(x)
 
     entradas = keras.Input(shape=(TAM, TAM, 1))
-    x = layers.Rescaling(1.0 / 255)(entradas)   # normalización dentro del modelo
-    x = aumento(x)                               # solo actúa al entrenar
-    x = bloque(x, 32)    # 48 -> 24
-    x = bloque(x, 64)    # 24 -> 12
-    x = bloque(x, 128)   # 12 -> 6
-    x = bloque(x, 256)   # 6  -> 3
+    x = layers.Rescaling(1.0 / 255)(entradas)
+    x = aumento(x)
+    x = bloque(x, 32)    # 48x48 -> 24x24
+    x = bloque(x, 64)    # 24x24 -> 12x12
+    x = bloque(x, 128)   # 12x12 -> 6x6
+    x = bloque(x, 256)   # 6x6   -> 3x3
     x = layers.Flatten()(x)
     x = layers.Dense(256, use_bias=False)(x)
     x = layers.BatchNormalization()(x)
@@ -124,6 +139,7 @@ def construir_modelo(num_clases):
 
 
 def graficar_curvas(hist):
+    """Guarda las gráficas de exactitud y pérdida de entrenamiento y validación."""
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
     ax[0].plot(hist.history['accuracy'], label='entrenamiento')
     ax[0].plot(hist.history['val_accuracy'], label='validación')
@@ -136,6 +152,7 @@ def graficar_curvas(hist):
 
 
 def matriz_confusion(y_real, y_pred, n):
+    """Calcula la matriz de confusión de n x n a partir de etiquetas reales y predichas."""
     m = np.zeros((n, n), dtype=int)
     for r, p in zip(y_real, y_pred):
         m[r, p] += 1
@@ -143,6 +160,7 @@ def matriz_confusion(y_real, y_pred, n):
 
 
 def graficar_matriz(m):
+    """Genera y guarda la matriz de confusión normalizada por fila (clase real)."""
     fig, ax = plt.subplots(figsize=(7, 6))
     norm = m / m.sum(axis=1, keepdims=True)
     ax.imshow(norm, cmap='Blues', vmin=0, vmax=1)
@@ -162,6 +180,7 @@ if __name__ == '__main__':
     tf.random.set_seed(SEMILLA)
     rng = np.random.default_rng(SEMILLA)
 
+    # Carga de particiones de entrenamiento y prueba
     print('Cargando entrenamiento...')
     X_train, y_train = cargar_carpeta(os.path.join(DATASET, 'train'), CLASES)
     if DATA_PROPIA:
@@ -171,14 +190,15 @@ if __name__ == '__main__':
     print('Cargando prueba...')
     X_test, y_test = cargar_carpeta(os.path.join(DATASET, 'test'), CLASES)
 
-    # Separar 10% del entrenamiento para validación
+    # Separa 10% del conjunto de entrenamiento para validación antes de sobremuestrear,
+    # evitando filtrar copias duplicadas hacia validación
     idx = rng.permutation(len(X_train))
     corte = int(len(idx) * 0.9)
     X_val, y_val = X_train[idx[corte:]], y_train[idx[corte:]]
     X_train, y_train = X_train[idx[:corte]], y_train[idx[:corte]]
     print('Entrenamiento: {}  Validación: {}  Prueba: {}'.format(len(X_train), len(X_val), len(X_test)))
 
-    # Sobremuestreo de clases chicas (solo en entrenamiento; validación y prueba quedan reales)
+    # Sobremuestreo de clases minoritarias únicamente en entrenamiento
     extra = []
     for i, n in enumerate(NOMBRES):
         idx_clase = np.where(y_train == i)[0]
@@ -193,7 +213,7 @@ if __name__ == '__main__':
         mezcla = rng.permutation(len(X_train))
         X_train, y_train = X_train[mezcla], y_train[mezcla]
 
-    # Pesos por clase: FER2013 tiene muchas más caras felices que de miedo
+    # Ponderación inversa a la frecuencia para compensar el desbalance restante en FER2013
     conteo = np.bincount(y_train, minlength=len(NOMBRES))
     pesos = {i: len(y_train) / (len(NOMBRES) * c) for i, c in enumerate(conteo)}
     print('Pesos por clase:', {NOMBRES[i]: round(p, 2) for i, p in pesos.items()})
@@ -201,6 +221,7 @@ if __name__ == '__main__':
     modelo = construir_modelo(len(NOMBRES))
     modelo.summary()
 
+    # Guarda el mejor punto de control y ajusta la tasa de aprendizaje ante estancamiento
     callbacks = [
         keras.callbacks.ModelCheckpoint('modelo_emociones.keras', monitor='val_accuracy',
                                         save_best_only=True, verbose=1),
@@ -216,7 +237,7 @@ if __name__ == '__main__':
 
     graficar_curvas(hist)
 
-    # Evaluación final con imágenes que el modelo nunca vio
+    # Evaluación final sobre el conjunto de prueba (imágenes no vistas en entrenamiento ni validación)
     perdida, exactitud = modelo.evaluate(X_test, y_test, verbose=0)
     print('\nExactitud en prueba: {:.2%}'.format(exactitud))
 
@@ -227,6 +248,7 @@ if __name__ == '__main__':
         print('  {:<10} {:.2%}'.format(n, m[i, i] / max(m[i].sum(), 1)))
     graficar_matriz(m)
 
+    # Exporta los artefactos consumidos por apps/api/app/main.py y reconocimiento_cnn.py
     modelo.save('modelo_emociones.keras')
     with open('emociones.json', 'w', encoding='utf-8') as f:
         json.dump(NOMBRES, f, ensure_ascii=False)
