@@ -1,3 +1,4 @@
+// Composable que coordina la cámara y el ciclo periódico de inferencia emocional.
 import { onBeforeUnmount, ref } from 'vue'
 import { EMOCIONES } from '../data/emotions'
 import { analizarCuadro, esSimulacion } from '../services/api'
@@ -5,9 +6,10 @@ import { normalizar } from '../utils/percentages'
 import { useCamera } from './useCamera'
 
 const IDS = EMOCIONES.map((e) => e.id)
-const PAUSA_MS = 1000
-const LIMITE_MS = 60000
+const PAUSA_MS = 1000   // Intervalo entre el fin de una respuesta y el siguiente envío
+const LIMITE_MS = 60000 // Tiempo máximo de espera por petición antes de abortarla
 
+// Mensajes amigables para los errores más comunes de MediaDevices.getUserMedia
 const ERRORES_CAMARA = {
   NotAllowedError: 'No diste permiso para usar la cámara',
   NotFoundError: 'No se encontró ninguna cámara',
@@ -16,15 +18,20 @@ const ERRORES_CAMARA = {
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
 
+// Administra el ciclo de detección de emociones sobre un elemento <video>.
+//
+// @param {import('vue').Ref<HTMLVideoElement | null>} videoRef - Referencia al video de la vista.
+// @returns {{ mensaje: import('vue').Ref<string>, porcentajes: import('vue').Ref<Record<string, number>>, error: import('vue').Ref<boolean>, iniciar: () => Promise<void> }}
 export function useDetector(videoRef) {
   const camara = useCamera(videoRef)
   const mensaje = ref('Preparando...')
   const porcentajes = ref(normalizar({}, IDS))
   const error = ref(false)
 
-  let sesion = 0
+  let sesion = 0 // Contador para ignorar respuestas de sesiones ya detenidas
   let control = null
 
+  // Abre la cámara e inicia el ciclo de análisis; permite reintentar tras un error.
   async function iniciar() {
     detener()
     const miSesion = sesion
@@ -75,6 +82,7 @@ export function useDetector(videoRef) {
     }
   }
 
+  // Cancela la petición activa, invalida la sesión actual y libera la cámara.
   function detener() {
     sesion++
     control?.abort()

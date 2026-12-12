@@ -1,4 +1,6 @@
 <script setup>
+// Vista de bienvenida: solicita el nombre del usuario y su consentimiento
+// para usar la cámara web antes de iniciar la detección.
 import { computed, ref } from 'vue'
 import imagenInicio from '../assets/images/home.png'
 
@@ -7,6 +9,7 @@ const emit = defineEmits(['ingresar'])
 const nombre = ref('')
 const valido = computed(() => nombre.value.trim().length > 0)
 
+// Emite el nombre limpio si el campo contiene al menos un carácter visible.
 function enviar() {
   if (valido.value) emit('ingresar', nombre.value.trim())
 }
