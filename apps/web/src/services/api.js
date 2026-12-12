@@ -1,9 +1,15 @@
+/**
+ * Cliente HTTP para el servicio de inferencia EmotionLens API.
+ *
+ * Envía cuadros JPEG al endpoint POST /analyze o genera datos aleatorios
+ * cuando VITE_USE_MOCK="true" para probar la interfaz sin backend.
+ */
 const USAR_SIMULACION = import.meta.env.VITE_USE_MOCK === 'true'
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
 export const esSimulacion = USAR_SIMULACION
 
-// Datos inventados solo para probar la interfaz sin back.
+/** Genera una respuesta sintética con la misma estructura que POST /analyze. */
 function simular() {
   const azar = (max) => Math.random() * max
   return {
@@ -21,6 +27,12 @@ function simular() {
   }
 }
 
+/**
+ * Envía un cuadro capturado de la cámara al backend para clasificar la emoción.
+ * @param {Blob} imagen - Cuadro en formato JPEG.
+ * @param {AbortSignal} [signal] - Señal para cancelar la petición en curso.
+ * @returns {Promise<{face_detected: boolean, scores: Record<string, number>}>}
+ */
 export async function analizarCuadro(imagen, signal) {
   if (USAR_SIMULACION) {
     await new Promise((r) => setTimeout(r, 300))

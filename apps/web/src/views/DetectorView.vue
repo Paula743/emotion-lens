@@ -1,4 +1,8 @@
 <script setup>
+/**
+ * Vista principal del detector: muestra el video en vivo, los mensajes de estado,
+ * la emoción predominante y el desglose de porcentajes por emoción.
+ */
 import { computed, onMounted, ref } from 'vue'
 import EmotionBar from '../components/EmotionBar.vue'
 import MessageBox from '../components/MessageBox.vue'
@@ -17,12 +21,14 @@ const { mensaje, porcentajes, error, iniciar } = useDetector(video)
 
 const predominante = computed(() => emocionPredominante(porcentajes.value, EMOCIONES))
 
+// Texto personalizado mostrado debajo del recuadro de video
 const resultado = computed(() =>
   predominante.value
     ? `${props.nombre}, tu emoción predominante es ${predominante.value.nombre}`
     : `${props.nombre}, aún no detecto una emoción`,
 )
 
+// Arranca la captura y el análisis en cuanto el elemento <video> está montado
 onMounted(iniciar)
 </script>
 

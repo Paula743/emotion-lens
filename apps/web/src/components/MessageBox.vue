@@ -1,4 +1,7 @@
 <script setup>
+/**
+ * Caja de estado accesible para avisos de cámara y resultado.
+ */
 defineProps({
   texto: { type: String, required: true },
 })
