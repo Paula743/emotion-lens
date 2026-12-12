@@ -1,3 +1,8 @@
+/*
+ * Hoja de estilos global para EmotionLens.
+ * Organizada por vista (Inicio y Detector) más tarjetas de emoción y reglas responsivas.
+ */
+
 /* ---------- Base ---------- */
 :root {
   --noche: #1d1650;
