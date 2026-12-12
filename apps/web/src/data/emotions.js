@@ -1,8 +1,6 @@
-/**
- * Catálogo de emociones mostradas en la interfaz.
- * Cada `id` coincide con las claves que devuelve la API en `scores`
- * (definidas en MAPEO_FRONT dentro de apps/api/app/main.py).
- */
+// Catálogo de emociones mostradas en la interfaz.
+// Cada `id` coincide con las claves que devuelve la API en `scores`
+// (definidas en MAPEO_FRONT dentro de apps/api/app/main.py).
 import furia from '../assets/images/anger.png'
 import ansiedad from '../assets/images/anxiety.png'
 import alegria from '../assets/images/joy.png'

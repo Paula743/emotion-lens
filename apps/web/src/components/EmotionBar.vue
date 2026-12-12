@@ -1,8 +1,6 @@
 <script setup>
-/**
- * Tarjeta individual de emoción con icono, porcentaje entero y barra de progreso.
- * Utiliza la variable CSS `--color` para adaptar el estilo cuando está activa o destacada.
- */
+// Tarjeta individual de emoción con icono, porcentaje entero y barra de progreso.
+// Utiliza la variable CSS `--color` para adaptar el estilo cuando está activa o destacada.
 defineProps({
   emocion: { type: Object, required: true },
   porcentaje: { type: Number, default: 0 },

@@ -1,15 +1,13 @@
-/**
- * Composable para gestionar el acceso a la cámara web y la captura de cuadros.
- *
- * @param {import('vue').Ref<HTMLVideoElement | null>} videoRef - Referencia al elemento <video>.
- * @returns {{ abrir: () => Promise<void>, capturar: () => Promise<Blob | null>, cerrar: () => void }}
- */
+// Composable para gestionar el acceso a la cámara web y la captura de cuadros.
+//
+// @param {import('vue').Ref<HTMLVideoElement | null>} videoRef - Referencia al elemento <video>.
+// @returns {{ abrir: () => Promise<void>, capturar: () => Promise<Blob | null>, cerrar: () => void }}
 export function useCamera(videoRef) {
   let flujo = null
   let turno = 0 // Identifica cada apertura para descartar permisos resueltos tras cerrar
   const lienzo = document.createElement('canvas')
 
-  /** Solicita acceso a la cámara frontal y reproduce el flujo en el elemento <video>. */
+  // Solicita acceso a la cámara frontal y reproduce el flujo en el elemento <video>.
   async function abrir() {
     cerrar()
     const miTurno = turno
@@ -30,7 +28,7 @@ export function useCamera(videoRef) {
     await videoRef.value.play()
   }
 
-  /** Toma el cuadro actual del video y lo codifica como Blob JPEG (calidad 0.8). */
+  // Toma el cuadro actual del video y lo codifica como Blob JPEG (calidad 0.8).
   function capturar() {
     const video = videoRef.value
     if (!video?.videoWidth) return Promise.resolve(null)
@@ -40,7 +38,7 @@ export function useCamera(videoRef) {
     return new Promise((resolve) => lienzo.toBlob(resolve, 'image/jpeg', 0.8))
   }
 
-  /** Detiene todas las pistas de video activas e invalida aperturas pendientes. */
+  // Detiene todas las pistas de video activas e invalida aperturas pendientes.
   function cerrar() {
     turno++
     flujo?.getTracks().forEach((t) => t.stop())

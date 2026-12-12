@@ -1,15 +1,11 @@
-/**
- * Utilidades para normalizar puntajes de emociones y determinar la predominante.
- */
+// Utilidades para normalizar puntajes de emociones y determinar la predominante.
 
-/**
- * Convierte puntajes crudos en porcentajes enteros que suman exactamente 100.
- * Una emoción sin dato queda en 0; si ninguna tiene dato, todas quedan en 0.
- *
- * @param {Record<string, number>} puntajes - Mapa de puntajes devuelto por la API.
- * @param {string[]} ids - Lista ordenada de identificadores de emoción.
- * @returns {Record<string, number>} Porcentajes enteros por identificador.
- */
+// Convierte puntajes crudos en porcentajes enteros que suman exactamente 100.
+// Una emoción sin dato queda en 0; si ninguna tiene dato, todas quedan en 0.
+//
+// @param {Record<string, number>} puntajes - Mapa de puntajes devuelto por la API.
+// @param {string[]} ids - Lista ordenada de identificadores de emoción.
+// @returns {Record<string, number>} Porcentajes enteros por identificador.
 export function normalizar(puntajes, ids) {
   const valores = ids.map((id) => {
     const n = Number(puntajes?.[id])
@@ -32,12 +28,10 @@ export function normalizar(puntajes, ids) {
   return Object.fromEntries(ids.map((id, i) => [id, enteros[i]]))
 }
 
-/**
- * Devuelve la emoción con el porcentaje más alto (mayor a 0), o null si no hay datos.
- *
- * @param {Record<string, number>} porcentajes - Porcentajes normalizados por emoción.
- * @param {Array<{id: string, nombre: string}>} emociones - Catálogo de emociones.
- */
+// Devuelve la emoción con el porcentaje más alto (mayor a 0), o null si no hay datos.
+//
+// @param {Record<string, number>} porcentajes - Porcentajes normalizados por emoción.
+// @param {Array<{id: string, nombre: string}>} emociones - Catálogo de emociones.
 export function emocionPredominante(porcentajes, emociones) {
   let mejor = null
   for (const e of emociones) {

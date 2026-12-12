@@ -1,6 +1,4 @@
-/**
- * Composable que coordina la cámara y el ciclo periódico de inferencia emocional.
- */
+// Composable que coordina la cámara y el ciclo periódico de inferencia emocional.
 import { onBeforeUnmount, ref } from 'vue'
 import { EMOCIONES } from '../data/emotions'
 import { analizarCuadro, esSimulacion } from '../services/api'
@@ -20,12 +18,10 @@ const ERRORES_CAMARA = {
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/**
- * Administra el ciclo de detección de emociones sobre un elemento <video>.
- *
- * @param {import('vue').Ref<HTMLVideoElement | null>} videoRef - Referencia al video de la vista.
- * @returns {{ mensaje: import('vue').Ref<string>, porcentajes: import('vue').Ref<Record<string, number>>, error: import('vue').Ref<boolean>, iniciar: () => Promise<void> }}
- */
+// Administra el ciclo de detección de emociones sobre un elemento <video>.
+//
+// @param {import('vue').Ref<HTMLVideoElement | null>} videoRef - Referencia al video de la vista.
+// @returns {{ mensaje: import('vue').Ref<string>, porcentajes: import('vue').Ref<Record<string, number>>, error: import('vue').Ref<boolean>, iniciar: () => Promise<void> }}
 export function useDetector(videoRef) {
   const camara = useCamera(videoRef)
   const mensaje = ref('Preparando...')
@@ -35,7 +31,7 @@ export function useDetector(videoRef) {
   let sesion = 0 // Contador para ignorar respuestas de sesiones ya detenidas
   let control = null
 
-  /** Abre la cámara e inicia el ciclo de análisis; permite reintentar tras un error. */
+  // Abre la cámara e inicia el ciclo de análisis; permite reintentar tras un error.
   async function iniciar() {
     detener()
     const miSesion = sesion
@@ -55,7 +51,7 @@ export function useDetector(videoRef) {
     ciclo(miSesion)
   }
 
-  /** Envía un cuadro, espera la respuesta y repite: nunca hay peticiones encimadas. */
+  // Envía un cuadro, espera la respuesta y repite: nunca hay peticiones encimadas.
   async function ciclo(miSesion) {
     while (miSesion === sesion) {
       control = new AbortController()
@@ -86,7 +82,7 @@ export function useDetector(videoRef) {
     }
   }
 
-  /** Cancela la petición activa, invalida la sesión actual y libera la cámara. */
+  // Cancela la petición activa, invalida la sesión actual y libera la cámara.
   function detener() {
     sesion++
     control?.abort()
